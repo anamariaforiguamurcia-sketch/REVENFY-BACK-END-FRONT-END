@@ -1,8 +1,9 @@
 from sqlmodel import create_engine, Session, SQLModel
-from app.configuracion import settings
 
-# Creamos el engine usando la URL de PostgreSQL proveniente de las configuraciones
-engine = create_engine(settings.DATABASE_URL, echo=True)
+# Reemplaza esto temporalmente para probar si el error desaparece
+DATABASE_URL = "postgresql://postgres:tu_contrasena@localhost:5432/revenfy"
+
+engine = create_engine(DATABASE_URL, echo=True)
 
 def crear_tablas():
     """Importa todos los modelos y crea las tablas en la base de datos de PostgreSQL"""
