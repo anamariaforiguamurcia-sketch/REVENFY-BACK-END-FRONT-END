@@ -1,8 +1,15 @@
-from sqlmodel import Session
+from sqlmodel import Session, select
 from app.modelos.pedido import Pedido
 from app.modelos.detalle_pedido import DetallePedido
 from app.modelos.producto import Producto
 from app.esquemas.pedido import PedidoCreate
+
+
+def obtener_pedidos(session: Session):
+    # Importado correctamente y usando select() para SQLModel
+    statement = select(Pedido)
+    return session.exec(statement).all()
+
 
 def crear_pedido_con_calculo(session: Session, pedido_in: PedidoCreate) -> Pedido:
     precio_total = 0.0

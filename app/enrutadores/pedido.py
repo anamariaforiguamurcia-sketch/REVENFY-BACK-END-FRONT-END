@@ -8,7 +8,7 @@ router = APIRouter(prefix="/pedidos", tags=["Pedidos"])
 
 @router.post("/", response_model=PedidoRead)
 def crear_pedido(pedido_in: PedidoCreate, session: Session = Depends(obtener_sesion)):
-    return pedido_service.crear_pedido_con_transaccion(session, pedido_in)
+    return pedido_service.crear_pedido_con_calculo(session, pedido_in)
 
 @router.get("/", response_model=list[PedidoRead])
 def listar_pedidos(session: Session = Depends(obtener_sesion)):
