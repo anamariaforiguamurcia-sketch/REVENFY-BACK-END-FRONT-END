@@ -1,142 +1,39 @@
 from sqlmodel import Session, select
-
-from app.esquemas.producto import (
-    ProductoActualizar,
-    ProductoCrear
-)
 from app.modelos.producto import Producto
+from app.esquemas.producto import ProductoCreate, ProductoUpdate
 
+def crear_producto(session: Session, producto_in: ProductoCreate) -> Producto:
+    db_producto = Producto.model_validate(producto_in)
+    session.add(db_producto)
+    session.commit()
+    session.refresh(db_producto)
+    return db_producto
 
-# ==========================================================
-# CONSULTAS (READ)
-# ==========================================================
+def obtener_productos(session: Session):
+    return session.exec(select(Producto)).all()
 
-def listar_productos(
-    sesion: Session
-) -> list[Producto]:
-    """
-    Obtiene todos los productos registrados.
-    """
+def obtener_producto_por_id(session: Session, id_productos: int) -> Producto | None:
+    return session.get(Producto, id_productos)
 
-    return sesion.exec(
-        select(Producto)
-    ).all()
-
-
-def obtener_producto(
-    id_producto: int,
-    sesion: Session
-) -> Producto | None:
-    """
-    Busca un producto por su identificador.
-    """
-
-    return sesion.get(
-        Producto,
-        id_producto
-    )
-
-
-def listar_productos_usuario(
-    id_usuario: int,
-    sesion: Session
-) -> list[Producto]:
-    """
-    Obtiene todos los productos publicados por un usuario.
-    """
-
-    consulta = select(Producto).where(
-        Producto.id_usuario == id_usuario
-    )
-
-    return sesion.exec(
-        consulta
-    ).all()
-
-
-# ==========================================================
-# REGISTRO (CREATE)
-# ==========================================================
-
-def crear_producto(
-    datos: ProductoCrear,
-    sesion: Session
-) -> Producto:
-    """
-    Registra un nuevo producto.
-    """
-
-    nuevo_producto = Producto.model_validate(
-        datos
-    )
-
-    sesion.add(nuevo_producto)
-    sesion.commit()
-    sesion.refresh(nuevo_producto)
-
-    return nuevo_producto
-
-
-# ==========================================================
-# ACTUALIZACIÓN (UPDATE)
-# ==========================================================
-
-def actualizar_producto(
-    id_producto: int,
-    datos: ProductoActualizar,
-    sesion: Session
-) -> Producto | None:
-    """
-    Actualiza la información de un producto.
-    """
-
-    producto = obtener_producto(
-        id_producto,
-        sesion
-    )
-
-    if producto is None:
+def actualizar_producto(session: Session, id_productos: int, producto_in: ProductoUpdate) -> Producto | None:
+    db_producto = session.get(Producto, id_productos)
+    if not db_producto:
         return None
+    
+    datos_actualizacion = producto_in.model_dump(exclude_unset=True)
+    for key, value in datos_actualizacion.items():
+        setattr(db_producto, key, value)
+        
+    session.add(db_producto)
+    session.commit()
+    session.refresh(db_producto)
+    return db_producto
 
-    cambios = datos.model_dump(
-        exclude_unset=True
-    )
-
-    for campo, valor in cambios.items():
-        setattr(
-            producto,
-            campo,
-            valor
-        )
-
-    sesion.add(producto)
-    sesion.commit()
-    sesion.refresh(producto)
-
-    return producto
-
-
-# ==========================================================
-# ELIMINACIÓN (DELETE)
-# ==========================================================
-
-def eliminar_producto(
-    id_producto: int,
-    sesion: Session
-) -> bool:
-    """
-    Elimina un producto por su identificador.
-    """
-
-    producto = obtener_producto(
-        id_producto,
-        sesion
-    )
-
-    if producto is None:
+def eliminar_producto(session: Session, id_productos: int) -> bool:
+    db_producto = session.get(Producto, id_productos)
+    if not db_producto:
         return False
-
-    sesion.delete(producto)
-    sesion.commit()
-
+        
+    session.delete(db_producto)
+    session.commit()
     return True

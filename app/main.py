@@ -1,50 +1,27 @@
 from fastapi import FastAPI
-
-from .conexion_bd import crear_tablas
-from .enrutadores.usuario import router as usuario_router
-from .enrutadores.producto import router as producto_router
-from .enrutadores.categoria import router as categoria_router
-from .enrutadores.pedido import router as pedido_router
-from .enrutadores.rol import router as rol_router
+from app.conexion_bd import crear_tablas
+from app.enrutadores import rol, usuario, producto, pedido, pais_origen, categoria, red_social, detalle_pedido
 
 app = FastAPI(
     title="Revenfy API",
-    version="1.0.0",
-    lifespan=crear_tablas
+    description="API para la plataforma de compra y venta de artículos de segunda mano",
+    version="1.0.0"
 )
 
-app.include_router(
-    usuario_router,
-    prefix="/usuarios",
-    tags=["Usuarios"]
-)
+@app.on_event("startup")
+def on_startup():
+    crear_tablas()
 
-app.include_router(
-    producto_router,
-    prefix="/productos",
-    tags=["Productos"]
-)
-
-app.include_router(
-    categoria_router,
-    prefix="/categorias",
-    tags=["Categorías"]
-)
-
-app.include_router(
-    pedido_router,
-    prefix="/pedidos",
-    tags=["Pedidos"]
-)
-
-app.include_router(
-    rol_router, 
-    prefix="/roles",
-    tags=["Roles"]
-)
+# Incluir todos los routers
+app.include_router(rol.router)
+app.include_router(usuario.router)
+app.include_router(producto.router)
+app.include_router(pedido.router)
+app.include_router(pais_origen.router)
+app.include_router(categoria.router)
+app.include_router(red_social.router)
+app.include_router(detalle_pedido.router)
 
 @app.get("/")
-def inicio():
-    return {
-        "mensaje": "Bienvenido a Revenfy API"
-    }
+def leer_raiz():
+    return {"mensaje": "¡Bienvenido a la API de Revenfy!", "estado": "Conectado a PostgreSQL y funcionando correctamente"}

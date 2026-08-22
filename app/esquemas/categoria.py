@@ -1,57 +1,20 @@
+from typing import Optional
 from pydantic import BaseModel
 
-
-# ==========================================================
-# Esquema base
-# ==========================================================
-
 class CategoriaBase(BaseModel):
-    """
-    Atributos compartidos por los esquemas de Categoría.
-    """
-
-    # Información de la categoría
     nombre: str
-    descripcion: str | None = None
-    icono_categoria: str | None = None
+    descripcion: Optional[str] = None
+    icono_categorias: Optional[str] = None
 
-
-# ==========================================================
-# Crear categoría
-# ==========================================================
-
-class CategoriaCrear(CategoriaBase):
-    """
-    Datos requeridos para registrar una categoría.
-    """
+class CategoriaCreate(CategoriaBase):
     pass
 
+class CategoriaUpdate(BaseModel):
+    nombre: Optional[str] = None
+    descripcion: Optional[str] = None
+    icono_categorias: Optional[str] = None
 
-# ==========================================================
-# Actualizar categoría
-# ==========================================================
-
-class CategoriaActualizar(BaseModel):
-    """
-    Datos que pueden modificarse de una categoría.
-    Todos los campos son opcionales.
-    """
-
-    # Información de la categoría
-    nombre: str | None = None
-    descripcion: str | None = None
-    icono_categoria: str | None = None
-
-
-# ==========================================================
-# Respuesta de la API
-# ==========================================================
-
-class CategoriaRespuesta(CategoriaBase):
-    """
-    Información devuelta por la API.
-    """
-
+class CategoriaRead(CategoriaBase):
     id_categoria: int
 
     class Config:

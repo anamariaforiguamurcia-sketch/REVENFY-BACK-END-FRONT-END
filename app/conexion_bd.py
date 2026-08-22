@@ -1,19 +1,23 @@
-from contextlib import asynccontextmanager
-from sqlmodel import SQLModel, Session, create_engine
-from .configuracion import configuracion
+from sqlmodel import create_engine, Session, SQLModel
+from app.configuracion import settings
 
-engine = create_engine(
-    configuracion.DATABASE_URL,
-    echo=True
-)
+# Creamos el engine usando la URL de PostgreSQL proveniente de las configuraciones
+engine = create_engine(settings.DATABASE_URL, echo=True)
 
+def crear_tablas():
+    """Importa todos los modelos y crea las tablas en la base de datos de PostgreSQL"""
+    from app.modelos.rol import Rol
+    from app.modelos.red_social import RedSocial
+    from app.modelos.usuario import Usuario
+    from app.modelos.pais_origen import PaisOrigen
+    from app.modelos.categoria import Categoria
+    from app.modelos.producto import Producto
+    from app.modelos.pedido import Pedido
+    from app.modelos.detalle_pedido import DetallePedido
+
+    SQLModel.metadata.create_all(engine)
 
 def obtener_sesion():
-    with Session(engine) as sesion:
-        yield sesion
-
-
-@asynccontextmanager
-async def crear_tablas(app):
-    SQLModel.metadata.create_all(engine)
-    yield
+    """Generador de sesiones para gestionar las consultas y transacciones con la base de datos"""
+    with Session(engine) as session:
+        yield session

@@ -1,22 +1,21 @@
 from typing import Optional
+from pydantic import BaseModel
 
-from sqlmodel import SQLModel
-
-
-class RolCrear(SQLModel):
+class RolBase(BaseModel):
     nombre: str
     descripcion: Optional[str] = None
+    tipo_rol: str
 
+class RolCreate(RolBase):
+    pass
 
-class RolActualizar(SQLModel):
-    nombre: str | None = None
-    descripcion: str | None = None
+class RolUpdate(BaseModel):
+    nombre: Optional[str] = None
+    descripcion: Optional[str] = None
+    tipo_rol: Optional[str] = None
 
-
-class RolRespuesta(SQLModel):
+class RolRead(RolBase):
     id_rol: int
-    nombre: str
-    descripcion: str
 
     class Config:
         from_attributes = True

@@ -1,142 +1,83 @@
+from fastapi import HTTPException
 from sqlmodel import Session, select
-
-from app.esquemas.pedido import (
-    PedidoActualizar,
-    PedidoCrear,
-)
 from app.modelos.pedido import Pedido
+from app.modelos.detalle_pedido import DetallePedido
+from app.modelos.producto import Producto
+from app.esquemas.pedido import PedidoCreate, PedidoUpdate
 
+def crear_pedido_con_transaccion(session: Session, pedido_in: PedidoCreate) -> Pedido:
+    total_pedido = 0.0
+    detalles_db = []
 
-# ==========================================================
-# CONSULTAS (READ)
-# ==========================================================
+    for item in pedido_in.detalles:
+        producto = session.get(Producto, item.id_productos)
+        if not producto:
+            raise HTTPException(
+                status_code=404, 
+                detail=f"Producto con ID {item.id_productos} no encontrado"
+            )
+        
+        if producto.cantidad < item.cantidad:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Cantidad insuficiente para '{producto.nombre}'. Disponible: {producto.cantidad}, solicitado: {item.cantidad}"
+            )
+        
+        # Descontar cantidad del producto
+        producto.cantidad -= item.cantidad
+        session.add(producto)
 
-def listar_pedidos(
-    sesion: Session
-) -> list[Pedido]:
-    """
-    Obtiene todos los pedidos registrados.
-    """
+        # Calcular subtotal de la línea
+        subtotal = producto.precio * item.cantidad
+        total_pedido += subtotal
 
-    return sesion.exec(
-        select(Pedido)
-    ).all()
-
-
-def obtener_pedido(
-    id_pedido: int,
-    sesion: Session
-) -> Pedido | None:
-    """
-    Busca un pedido por su identificador.
-    """
-
-    return sesion.get(
-        Pedido,
-        id_pedido
-    )
-
-
-def listar_pedidos_usuario(
-    id_usuario: int,
-    sesion: Session
-) -> list[Pedido]:
-    """
-    Obtiene todos los pedidos realizados por un usuario.
-    """
-
-    consulta = select(Pedido).where(
-        Pedido.id_usuario == id_usuario
-    )
-
-    return sesion.exec(
-        consulta
-    ).all()
-
-
-# ==========================================================
-# REGISTRO (CREATE)
-# ==========================================================
-
-def crear_pedido(
-    datos: PedidoCrear,
-    sesion: Session
-) -> Pedido:
-    """
-    Registra un nuevo pedido.
-    """
-
-    nuevo_pedido = Pedido.model_validate(
-        datos
-    )
-
-    sesion.add(nuevo_pedido)
-    sesion.commit()
-    sesion.refresh(nuevo_pedido)
-
-    return nuevo_pedido
-
-
-# ==========================================================
-# ACTUALIZACIÓN (UPDATE)
-# ==========================================================
-
-def actualizar_pedido(
-    id_pedido: int,
-    datos: PedidoActualizar,
-    sesion: Session
-) -> Pedido | None:
-    """
-    Actualiza la información de un pedido.
-    """
-
-    pedido = obtener_pedido(
-        id_pedido,
-        sesion
-    )
-
-    if pedido is None:
-        return None
-
-    cambios = datos.model_dump(
-        exclude_unset=True
-    )
-
-    for campo, valor in cambios.items():
-        setattr(
-            pedido,
-            campo,
-            valor
+        detalles_db.append(
+            DetallePedido(
+                id_productos=item.id_productos,
+                cantidad=item.cantidad,
+                subtotal=subtotal
+            )
         )
 
-    sesion.add(pedido)
-    sesion.commit()
-    sesion.refresh(pedido)
-
-    return pedido
-
-
-# ==========================================================
-# ELIMINACIÓN (DELETE)
-# ==========================================================
-
-def eliminar_pedido(
-    id_pedido: int,
-    sesion: Session
-) -> bool:
-    """
-    Elimina un pedido por su identificador.
-    """
-
-    pedido = obtener_pedido(
-        id_pedido,
-        sesion
+    # Crear la cabecera del pedido
+    db_pedido = Pedido(
+        id_usuario=pedido_in.id_usuario,
+        tipo_pago=pedido_in.tipo_pago,
+        precio=total_pedido,
+        estado_pedido="Pendiente",
+        detalles=detalles_db
     )
 
-    if pedido is None:
+    session.add(db_pedido)
+    session.commit()
+    session.refresh(db_pedido)
+    return db_pedido
+
+def obtener_pedidos(session: Session):
+    return session.exec(select(Pedido)).all()
+
+def obtener_pedido_por_id(session: Session, id_pedido: int) -> Pedido | None:
+    return session.get(Pedido, id_pedido)
+
+def actualizar_pedido(session: Session, id_pedido: int, pedido_in: PedidoUpdate) -> Pedido | None:
+    db_pedido = session.get(Pedido, id_pedido)
+    if not db_pedido:
+        return None
+    
+    datos_actualizacion = pedido_in.model_dump(exclude_unset=True)
+    for key, value in datos_actualizacion.items():
+        setattr(db_pedido, key, value)
+        
+    session.add(db_pedido)
+    session.commit()
+    session.refresh(db_pedido)
+    return db_pedido
+
+def eliminar_pedido(session: Session, id_pedido: int) -> bool:
+    db_pedido = session.get(Pedido, id_pedido)
+    if not db_pedido:
         return False
-
-    sesion.delete(pedido)
-    sesion.commit()
-
+        
+    session.delete(db_pedido)
+    session.commit()
     return True

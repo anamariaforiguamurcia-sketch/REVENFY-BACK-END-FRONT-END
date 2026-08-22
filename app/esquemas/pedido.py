@@ -1,58 +1,26 @@
+from typing import Optional, List
 from datetime import datetime
-
 from pydantic import BaseModel
-
-from app.modelos.pedido import EstadoPedido
-
-
-# ==========================================================
-# Esquema base
-# ==========================================================
+from app.esquemas.detalle_pedido import DetallePedidoCreate, DetallePedidoRead
 
 class PedidoBase(BaseModel):
-    """
-    Atributos compartidos por los esquemas de Pedido.
-    """
+    tipo_pago: str
+    estado_pedido: str
+    id_usuarios: int
 
-    id_usuario: int
-    id_producto: int
+class PedidoCreate(PedidoBase):
+    detalles: List[DetallePedidoCreate]
 
+class PedidoUpdate(BaseModel):
+    tipo_pago: Optional[str] = None
+    estado_pedido: Optional[str] = None
+    id_usuarios: Optional[str] = None
 
-# ==========================================================
-# Crear pedido
-# ==========================================================
-
-class PedidoCrear(PedidoBase):
-    """
-    Datos requeridos para registrar un pedido.
-    """
-    pass
-
-
-# ==========================================================
-# Actualizar pedido
-# ==========================================================
-
-class PedidoActualizar(BaseModel):
-    """
-    Datos que pueden modificarse de un pedido.
-    """
-
-    estado_pedido: EstadoPedido | None = None
-
-
-# ==========================================================
-# Respuesta de la API
-# ==========================================================
-
-class PedidoRespuesta(PedidoBase):
-    """
-    Información devuelta por la API.
-    """
-
+class PedidoRead(PedidoBase):
     id_pedido: int
     fecha: datetime
-    estado_pedido: EstadoPedido
+    precio: float  # Se muestra en la lectura ya que la base de datos o el servicio lo calcula
+    detalles: List[DetallePedidoRead] = []
 
     class Config:
         from_attributes = True

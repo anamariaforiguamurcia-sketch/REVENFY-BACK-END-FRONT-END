@@ -1,39 +1,24 @@
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BASE_DIR = Path(__file__).resolve().parent.parent
 
+class Settings(BaseSettings):
+    DATABASE_HOST: str = "localhost"
+    DATABASE_PORT: int = 5432
+    DATABASE_NAME: str = "revenfy_db"
+    DATABASE_USER: str = "postgres"
+    DATABASE_PASSWORD: str = ""
+    SECRET_KEY: str = "cambia_esta_clave"
 
-class Configuracion(BaseSettings):
-    DATABASE_HOST: str
-    DATABASE_PORT: int
-    DATABASE_NAME: str
-    DATABASE_USER: str
-    DATABASE_PASSWORD: str
-    SECRET_KEY: str
+    @property
+    def DATABASE_URL(self) -> str:
+        return f"postgresql://{self.DATABASE_USER}:{self.DATABASE_PASSWORD}@{self.DATABASE_HOST}:{self.DATABASE_PORT}/{self.DATABASE_NAME}"
 
     model_config = SettingsConfigDict(
-        env_file="app/.env",
+        env_file=BASE_DIR / ".env", 
+        env_file_encoding="utf-8",
         extra="ignore"
     )
 
-    @property
-    def DATABASE_URL(self):
-        return (
-            f"postgresql+psycopg://"
-            f"{self.DATABASE_USER}:"
-            f"{self.DATABASE_PASSWORD}@"
-            f"{self.DATABASE_HOST}:"
-            f"{self.DATABASE_PORT}/"
-            f"{self.DATABASE_NAME}"
-        )
-
-    @property
-    def DATABASE_URL(self):
-       return "postgresql+psycopg://postgres:1234@localhost:5432/revenfy"
-
-configuracion = Configuracion()
-
-print("HOST:", configuracion.DATABASE_HOST)
-print("PUERTO:", configuracion.DATABASE_PORT)
-print("BD:", configuracion.DATABASE_NAME)
-print("USUARIO:", configuracion.DATABASE_USER)
-print("PASSWORD:", configuracion.DATABASE_PASSWORD)
+settings = Settings()
