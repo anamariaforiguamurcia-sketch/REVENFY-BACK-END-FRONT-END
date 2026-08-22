@@ -19,7 +19,7 @@ class PedidoUpdate(BaseModel):
 class PedidoRead(PedidoBase):
     id_pedido: int
     fecha: datetime
-    precio: float  # Se muestra en la lectura ya que la base de datos o el servicio lo calcula
+    precio: float  
     detalles: List[DetallePedidoRead] = []
 
     class Config:

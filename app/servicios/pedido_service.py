@@ -1,83 +1,50 @@
-from fastapi import HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session
 from app.modelos.pedido import Pedido
 from app.modelos.detalle_pedido import DetallePedido
 from app.modelos.producto import Producto
-from app.esquemas.pedido import PedidoCreate, PedidoUpdate
+from app.esquemas.pedido import PedidoCreate
 
-def crear_pedido_con_transaccion(session: Session, pedido_in: PedidoCreate) -> Pedido:
-    total_pedido = 0.0
-    detalles_db = []
+def crear_pedido_con_calculo(session: Session, pedido_in: PedidoCreate) -> Pedido:
+    precio_total = 0.0
+    detalles_a_crear = []
 
-    for item in pedido_in.detalles:
-        producto = session.get(Producto, item.id_productos)
+    # 1. Recorremos los productos enviados en el pedido
+    for detalle_in in pedido_in.detalles:
+        # Buscamos el producto en la BD para obtener su precio real actual
+        producto = session.get(Producto, detalle_in.id_productos)
         if not producto:
-            raise HTTPException(
-                status_code=404, 
-                detail=f"Producto con ID {item.id_productos} no encontrado"
-            )
+            raise ValueError(f"El producto con ID {detalle_in.id_productos} no existe")
         
-        if producto.cantidad < item.cantidad:
-            raise HTTPException(
-                status_code=400, 
-                detail=f"Cantidad insuficiente para '{producto.nombre}'. Disponible: {producto.cantidad}, solicitado: {item.cantidad}"
-            )
-        
-        # Descontar cantidad del producto
-        producto.cantidad -= item.cantidad
-        session.add(producto)
+        # Calculamos el subtotal de esta línea (cantidad * precio del producto)
+        subtotal = detalle_in.cantidad * producto.precio
+        precio_total += subtotal
 
-        # Calcular subtotal de la línea
-        subtotal = producto.precio * item.cantidad
-        total_pedido += subtotal
-
-        detalles_db.append(
-            DetallePedido(
-                id_productos=item.id_productos,
-                cantidad=item.cantidad,
-                subtotal=subtotal
-            )
+        # Creamos el objeto de detalle con su subtotal calculado
+        detalle = DetallePedido(
+            id_productos=detalle_in.id_productos,
+            cantidad=detalle_in.cantidad,
+            subtotal=subtotal
         )
+        detalles_a_crear.append(detalle)
 
-    # Crear la cabecera del pedido
-    db_pedido = Pedido(
-        id_usuario=pedido_in.id_usuario,
+    # 2. Creamos el pedido principal con el precio total calculado
+    nuevo_pedido = Pedido(
         tipo_pago=pedido_in.tipo_pago,
-        precio=total_pedido,
-        estado_pedido="Pendiente",
-        detalles=detalles_db
+        estado_pedido=pedido_in.estado_pedido,
+        id_usuarios=pedido_in.id_usuarios,
+        precio=precio_total
     )
-
-    session.add(db_pedido)
-    session.commit()
-    session.refresh(db_pedido)
-    return db_pedido
-
-def obtener_pedidos(session: Session):
-    return session.exec(select(Pedido)).all()
-
-def obtener_pedido_por_id(session: Session, id_pedido: int) -> Pedido | None:
-    return session.get(Pedido, id_pedido)
-
-def actualizar_pedido(session: Session, id_pedido: int, pedido_in: PedidoUpdate) -> Pedido | None:
-    db_pedido = session.get(Pedido, id_pedido)
-    if not db_pedido:
-        return None
     
-    datos_actualizacion = pedido_in.model_dump(exclude_unset=True)
-    for key, value in datos_actualizacion.items():
-        setattr(db_pedido, key, value)
-        
-    session.add(db_pedido)
+    session.add(nuevo_pedido)
     session.commit()
-    session.refresh(db_pedido)
-    return db_pedido
+    session.refresh(nuevo_pedido)
 
-def eliminar_pedido(session: Session, id_pedido: int) -> bool:
-    db_pedido = session.get(Pedido, id_pedido)
-    if not db_pedido:
-        return False
-        
-    session.delete(db_pedido)
+    # 3. Asociamos los detalles al id_pedido generado y los guardamos
+    for detalle in detalles_a_crear:
+        detalle.id_pedido = nuevo_pedido.id_pedido
+        session.add(detalle)
+    
     session.commit()
-    return True
+    session.refresh(nuevo_pedido)
+    
+    return nuevo_pedido
